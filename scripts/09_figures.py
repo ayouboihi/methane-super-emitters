@@ -115,8 +115,8 @@ def fig2():
         return df.sort_values("q_kgh").iloc[-1]
     wl = pl[(pl.sector == "waste") & pl.q_kgh.between(800, 1300)].sort_values("sigma")
     picks = [
-        ("detected, low noise", first_hit(pl[pl.det_strat & (pl.stratum == "low")])),
-        ("detected, study region", first_hit(pl[pl.det_strat & (pl.set == "europe")])),
+        ("flagged, low noise", first_hit(pl[pl.det_strat & (pl.stratum == "low")])),
+        ("flagged, study region", first_hit(pl[pl.det_strat & (pl.set == "europe")])),
         ("missed, high noise", pl[~pl.det_strat & (pl.stratum == "high")].sort_values("q_kgh").iloc[-1]),
         ("typical landfill", wl.iloc[len(wl) // 2]),
     ]
@@ -139,7 +139,7 @@ def fig2():
             ax.add_patch(plt.Circle((64, 64), T.CENTRE, fill=False, color="white", lw=0.6, ls=":"))
             ax.set_xticks([]); ax.set_yticks([])
         axs[r, 0].set_ylabel(f"{title}\n{row.country}, {row.sector.replace('_', ' & ')}\n{row.q_kgh / 1000:.1f} t/h", fontsize=8)
-        axs[r, 1].set_title(f"σ = {row.sigma:.2f} %" if r else f"−MBMP (%), σ = {row.sigma:.2f} %", fontsize=8)
+        axs[r, 1].set_title(f"σ = {row.sigma:.1f} %" if r else f"−MBMP (%), σ = {row.sigma:.1f} %", fontsize=8)
         axs[r, 2].set_title(f"score {row.s_unet:.2f}" if r else f"U-Net probability, score {row.s_unet:.2f}", fontsize=8)
     axs[0, 0].set_title("Sentinel-2 true colour", fontsize=8)
     fig.text(0.01, 0.005, "Green: Carbon Mapper plume (> 500 ppm·m) 0-3 h apart; dotted: 500 m search radius. Each chip 2.56 km.",
@@ -157,10 +157,18 @@ def fig3():
     fig, axs = plt.subplots(1, 2, figsize=(9, 3.6), sharey=True)
     for ax, df, qc, hc, title, edges in [
             (axs[0], syn, "q", "det", "a  Synthetic plumes on test scenes", np.geomspace(300, 80000, 10)),
-            (axs[1], real, "q_kgh", "det_strat", "b  Real coincident plumes (test + study region)", np.array([100, 500, 1000, 2000, 5000, 1e5]))]:
+            (axs[1], real, "q_kgh", "det_strat", "b  Real coincident plumes, 90 % intervals", np.array([100, 500, 1000, 2000, 5000, 1e5]))]:
         for st in STRATA:
             a = df[df.stratum == st]
             c, p, n = binned(a[qc].to_numpy(), a[hc].to_numpy().astype(float), edges)
+            if df is real:                          # few large plumes: 90 % Wilson intervals instead of a fitted curve
+                z = 1.645; mid = (p + z**2 / (2 * n)) / (1 + z**2 / n)
+                half = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / (1 + z**2 / n)
+                c = c * {"low": 0.88, "mid": 1.0, "high": 1.14}[st]
+                ax.vlines(c, mid - half, mid + half, color=ST_COL[st], lw=1.5)
+                ax.plot(c, p, "o", ms=6, color=ST_COL[st], mec="white", mew=1, zorder=3,
+                        label=f"{ST_NAME[st]}: {ns.real_hits_ge5t[st]} of {ns.n_real_ge5t[st]} plumes ≥ 5 t/h flagged")
+                continue
             ax.plot(c, p, "o", ms=6, color=ST_COL[st], mec="white", mew=1, zorder=3)
             q50, q90 = E.logistic_fit(a[qc].to_numpy(), a[hc].to_numpy().astype(float))
             if np.isfinite(q90) and q50 < 1e6:
@@ -189,13 +197,13 @@ def fig4():
     ax = axs[0]
     for name, s, col in groups:
         s = np.sort(s.dropna())
-        ax.plot(s, np.arange(1, len(s) + 1) / len(s), color=col, lw=2, label=f"{name} (median {np.median(s):.2f} %)")
+        ax.plot(s, np.arange(1, len(s) + 1) / len(s), color=col, lw=2, label=f"{name} (median {np.median(s):.1f} %)")
     for e_ in edges:
         ax.axvline(e_, color=TXT2, lw=0.7, ls=":")
     ax.text(edges[0] / 2, 1.01, "low", ha="center", fontsize=7, color=TXT2)
     ax.text(np.mean(edges), 1.01, "medium", ha="center", fontsize=7, color=TXT2)
     ax.text(edges[1] * 1.5, 1.01, "high", ha="center", fontsize=7, color=TXT2)
-    ax.set_xlim(0, 1.2); ax.set_ylim(0, 1); ax.grid(color=GRID, lw=0.5)
+    ax.set_xlim(0, 12); ax.set_ylim(0, 1); ax.grid(color=GRID, lw=0.5)
     ax.set_xlabel("scene noise σ (robust sd of the multi-band multi-pass signal, %)"); ax.set_ylabel("share of scenes")
     ax.set_title("a  Scene noise", loc="left", fontsize=9, pad=12); ax.legend(frameon=False, fontsize=7.5, loc="lower right")
     ax = axs[1]
@@ -238,14 +246,14 @@ def fig5():
         a = s[s.stratum == st]
         ax.scatter(a.sigma, a.q_med / 1000, s=14, color=ST_COL[st], edgecolor="white", lw=0.4, zorder=3)
         ax.scatter(a.sigma, a.q_max / 1000, s=8, marker="_", color=ST_COL[st], zorder=2)
-    lo, hi = 0, 1.6
+    lo, hi = 0, 16
     for st, (a_, b_) in zip(STRATA, [(0, ns.sigma_lo["mid"]), (ns.sigma_lo["mid"], ns.sigma_lo["high"]), (ns.sigma_lo["high"], hi)]):
         q = ns.syn_q50[st] / 1000
         if q < 1000:
             ax.plot([a_, b_], [q, q], color=TXT, lw=1.5)
             ax.text(b_, q * 1.12, f"{q:.0f} t/h", fontsize=7, ha="right", color=TXT)
         else:
-            ax.annotate("not detectable at any rate tested", (np.mean([a_, min(b_, hi)]), 0.12), fontsize=7, ha="center", color=TXT)
+            ax.annotate("limit not reached up to 80 t/h", (np.mean([a_, min(b_, hi)]), 0.12), fontsize=7, ha="center", color=TXT)
     ax.set_yscale("log"); ax.set_xlim(lo, hi); ax.set_ylim(0.1, 100)
     ax.set_xlabel("scene noise σ (%)"); ax.set_ylabel("emission rate (t/h)")
     ax.set_title("b  Emission against the detection limit", loc="left", fontsize=9)

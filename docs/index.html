@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Can Sentinel-2 see Europe's methane super-emitters? | detection limits from 4,700 real plumes</title>
-<meta name="description" content="Sentinel-2 methane detection limits measured on 4,743 Carbon Mapper plumes, and what they mean for coal mines and landfills in Europe and the Mediterranean.">
+<title>Can Sentinel-2 see Europe's methane super-emitters? | tested on 4,700 coincident plumes</title>
+<meta name="description" content="Sentinel-2 methane detection tested on Carbon Mapper plumes, with limits from synthetic plumes on real scenes, and what they mean for coal mines and landfills in Europe and the Mediterranean.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root { --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e8ec; --mute:#9aa3b2; --acc:#338ced; }
@@ -43,7 +43,7 @@
 <body>
 <div id="panel">
   <h1>Can Sentinel-2 see Europe's methane super-emitters?</h1>
-  <p class="sub">Detection limits of Sentinel-2 measured on real plumes: Carbon Mapper plumes from imaging spectrometers matched with Sentinel-2 scenes taken within 3&nbsp;h, a U-Net trained on synthetic plumes, and the result applied to every coal mine, landfill and oil &amp; gas source Carbon Mapper has seen in Europe and the Mediterranean.</p>
+  <p class="sub">How well a U-Net finds methane plumes in Sentinel-2 images: detection limits from synthetic plumes on real scenes, a check against Carbon Mapper plumes observed within 3&nbsp;h, and the result applied to every coal mine, landfill and oil &amp; gas source Carbon Mapper has seen in Europe and the Mediterranean.</p>
   <div class="kpis" id="kpis"></div>
 
   <h2>Layer</h2>
@@ -58,8 +58,8 @@
 
   <div class="note">
     <b>Scene noise σ</b>: robust spread of the Sentinel-2 multi-band multi-pass signal (B12/B11 change against earlier scenes) around the source. It measures how much the surface itself changes between scenes; methane has to produce a larger signal than this to be seen.
-    <b>Detection limit</b>: emission rate detected half of the time at a 5&nbsp;% false-alarm rate, from synthetic plumes (lower bound) and real plumes.
-    <b>Monitorable</b>: largest plume Carbon Mapper has seen at the source is above the detection limit of its noise class (optimistic).<br><br>
+    <b>Detection limit</b>: emission rate detected half of the time at a 5&nbsp;% false-alarm rate, from synthetic plumes. There are too few large real plumes (28 of at least 5&nbsp;t/h) for a precise limit of their own.
+    <b>Above the limit</b>: the largest plume Carbon Mapper has seen at the source exceeds the synthetic limit of its noise class. The limits hold for the U-Net and reference scenes used here; other methods may do better.<br><br>
     Data: Carbon Mapper (CC BY 4.0), Copernicus Sentinel-2 L2A via Microsoft Planetary Computer, HITRAN. &middot;
     <a href="https://github.com/ayouboihi/methane-super-emitters">Code &amp; paper</a> &middot; Ayoub Oihi
   </div>
@@ -86,16 +86,16 @@ function srcInfo(p) {
   $("info").innerHTML = `<b>${p.place || "–"}, ${p.country}</b> · ${SECT[p.sector] || p.sector}<table>
     ${row("Carbon Mapper plumes", `${p.n} (${p.first} – ${p.last})`)}
     ${row("Median / largest plume", `${fmt(p.q_med / 1000, 2)} / ${fmt(p.q_max / 1000, 2)} t/h`)}
-    ${row("Scene noise σ", p.sigma == null ? "–" : `${fmt(p.sigma, 2)} % (${NAME[p.stratum]})`)}
+    ${row("Scene noise σ", p.sigma == null ? "–" : `${fmt(p.sigma, 1)} % (${NAME[p.stratum]})`)}
     ${row("Detection limit (50 %)", lim)}
-    ${row("Monitorable by Sentinel-2", p.stratum ? (p.monitorable_optimistic ? "yes (largest plumes)" : "no") : "–")}
+    ${row("Above the limit of this method", p.stratum ? (p.monitorable_optimistic ? "yes (largest plumes)" : "no") : "–")}
     ${row("U-Net detections", p.n_scenes ? `${p.n_det} of ${p.n_scenes} clear scenes` : "–")}</table>`;
 }
 function pairInfo(p) {
   const d = p.det == null ? "training region" : (p.det ? "detected" : "not detected");
   $("info").innerHTML = `<b>${p.country || "–"}</b> · ${SECT[p.sector] || p.sector} · ${p.t}<table>
     ${row("Emission (Carbon Mapper)", p.q == null ? "–" : `${fmt(p.q / 1000, 2)} t/h`)}
-    ${row("Scene noise σ", p.sigma == null ? "–" : `${fmt(p.sigma, 2)} % (${NAME[p.stratum]})`)}
+    ${row("Scene noise σ", p.sigma == null ? "–" : `${fmt(p.sigma, 1)} % (${NAME[p.stratum]})`)}
     ${row("Sentinel-2 (U-Net)", d)}</table>`;
 }
 function legend(l) {
@@ -103,7 +103,7 @@ function legend(l) {
     $("lg").innerHTML = ["low", "mid", "high"].map(k => `<div><span class="dot" style="background:${COL[k]}"></span>${NAME[k]} &middot; ${M.strata[k] || 0} sources &middot; limit ${M.q50[k] == null ? "not reached" : M.q50[k] + " t/h"}</div>`).join("")
       + `<div style="color:var(--mute);margin-top:4px">Circle size: median plume. Zoom in for satellite imagery.</div>`;
   } else {
-    $("lg").innerHTML = `<div><span class="dot" style="background:#f2a600"></span>flagged by Sentinel-2 (about 5 % of flags would also occur without a plume)</div>
+    $("lg").innerHTML = `<div><span class="dot" style="background:#f2a600"></span>flagged by the U-Net (about 5 % of plume-free scenes are flagged too)</div>
       <div><span class="dot" style="background:#6b7280"></span>not detected</div>
       <div><span class="dot" style="background:#3a3f4b"></span>training region (not evaluated)</div>`;
   }
@@ -114,8 +114,8 @@ function show(l) {
 }
 Promise.all(["meta.json", "sources.geojson", "pairs.geojson"].map(f => fetch("data/" + f).then(r => r.json()))).then(([m, s, p]) => {
   M = m;
-  $("kpis").innerHTML = `<div class="kpi">Detection limit, quietest scenes<b>${m.q50.low} t/h</b><i>synthetic · real plumes ≈ ${m.q50_real.low} t/h</i></div>
-    <div class="kpi">European sources monitorable<b>${m.mon_opt} %</b><i>of ${m.n_scored} · median source ${m.q_med_eu} t/h</i></div>`;
+  $("kpis").innerHTML = `<div class="kpi">Detection limit, quietest scenes<b>${m.q50.low} t/h</b><i>synthetic plumes · real ≥ 5 t/h: ${m.real_ge5.low[0]} of ${m.real_ge5.low[1]} flagged</i></div>
+    <div class="kpi">Sources above this method's limit<b>${m.n_mon} of ${m.n_scored}</b><i>largest plume · median source ${m.q_med_eu} t/h</i></div>`;
   layers.src = L.geoJSON(s, { pointToLayer: (f, ll) => L.circleMarker(ll, {
       radius: Math.max(4, Math.min(16, Math.sqrt((f.properties.q_med || 300) / 60))),
       color: "#0f1115", weight: 1, fillColor: COL[f.properties.stratum] || "#6b7280", fillOpacity: .9 }),

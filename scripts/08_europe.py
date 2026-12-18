@@ -2,8 +2,8 @@
 
 For each source (Carbon Mapper, Europe box) up to 12 clear scenes 2017-2026: scene noise sigma, noise stratum, U-Net
 detections with the stratum's 5 %-false-alarm threshold. The source's median noise decides which detection limit
-applies (outputs/noise_strata.csv); a source counts as monitorable if its emission (Carbon Mapper median and maximum)
-is above that limit.
+applies (outputs/noise_strata.csv); a source counts as monitorable if its largest Carbon Mapper plume is above the
+synthetic limit (real plumes are too few for a usable limit).
 
 Output: outputs/europe_chips.csv, outputs/europe_sources.csv
 """
@@ -35,7 +35,7 @@ STRATA = ["low", "mid", "high"]
 
 def sigma(f):
     v = f[0][OUT_DISC & (f[0] != 0)]
-    return 1.4826 * np.median(np.abs(v - np.median(v))) if len(v) > 100 else np.nan
+    return 10 * 1.4826 * np.median(np.abs(v - np.median(v))) if len(v) > 100 else np.nan      # per cent (feature 0 = fraction x 10)
 
 
 def stratum(s, edges):
@@ -71,17 +71,15 @@ def main():
     out = src.merge(g, left_on="source", right_index=True, how="left")
     out["stratum"] = [stratum(s, st["edges"]) if pd.notna(s) else None for s in out.sigma]
     out["syn_q50"] = out.stratum.map(ns.syn_q50)
-    out["real_q50"] = out.stratum.map(ns.real_q50)
     out["expected_false"] = 0.05 * out.n_scenes
     out["monitorable_optimistic"] = out.q_max >= out.syn_q50       # largest seen plume above the synthetic limit
-    out["monitorable_realistic"] = out.q_med >= out.real_q50       # typical plume above the observed limit
     out.to_csv(C.OUT / "europe_sources.csv", index=False)
 
     ok = out[out.stratum.notna()]
     print(f"sources with scenes: {len(ok)} of {len(out)}; chips {len(idx)}")
     print("strata:", ok.stratum.value_counts().to_dict())
     print(f"detections {int(ok.n_det.sum())} in {int(ok.n_scenes.sum())} scenes (expected false {ok.expected_false.sum():.0f})")
-    for c in ("monitorable_optimistic", "monitorable_realistic"):
+    for c in ("monitorable_optimistic",):
         w = ok.q_med.fillna(0)
         print(f"{c}: {ok[c].mean():.1%} of sources, {w[ok[c]].sum() / w.sum():.1%} of emissions")
     print(ok.groupby("country").agg(n=("source", "size"), sigma=("sigma", "median"),

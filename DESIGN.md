@@ -43,7 +43,7 @@ Since August 2024 the EU Methane Regulation (2024/1787) requires coal mines and 
 
 - Pixel-wise comparison with the Carbon Mapper truth fails: the plume moves several kilometres between the two overpasses. Evaluation is therefore at chip level.
 - With one 5 % false-alarm threshold, detection of real test plumes < 5 t/h is at chance level; U-Net AUC for ≥ 5 t/h 0.73 (MBMP 0.58).
-- The detection limit is set by scene noise σ. 50 % detection: low-noise third 5.2 t/h (synthetic) / ≈ 21 t/h (real); middle third 17 t/h (synthetic); noisy third not reached.
-- Real plumes are ≈ 4× harder to detect than synthetic ones of the same shape (intermittency, movement, rate refers to airborne time).
-- European/Mediterranean sources: median σ 0.53 % (global 0.28 %), 73 % in the noisy third, median emission 0.97 t/h; only 1 of 236 sources is monitorable even optimistically. U-Net flags at European sources (8.9 % of scenes) are barely above the false-alarm rate.
+- The detection limit is set by scene noise σ. 50 % detection: low-noise third 5.2 t/h (90 % interval 4.5–6.0); middle third 17 t/h (14–21); noisy third not reached (all synthetic).
+- Real plumes appear harder to detect, but with 28 plumes ≥ 5 t/h (8 flagged) no precise limit can be given.
+- European/Mediterranean sources: median σ 5.3 % (global 2.8 %), 73 % in the noisy third, median emission 0.97 t/h; only 1 of 236 sources has a largest plume above the synthetic limit. U-Net flags at European sources (8.9 % of scenes) are barely above the false-alarm rate.
 - Emission rates from the integrated mass enhancement did not match Carbon Mapper; only detections are reported.
