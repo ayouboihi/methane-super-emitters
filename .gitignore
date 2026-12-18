@@ -1,0 +1,9 @@
+/data/
+outputs/*.log
+outputs/*.pt
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.claude/
+/scratch/

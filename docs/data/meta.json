@@ -1,0 +1,1 @@
+{"n_pairs": 4743, "n_sources": 236, "n_scored": 236, "q50": {"low": 5.2, "mid": 17.2, "high": null}, "q50_real": {"low": 20.9, "mid": 58.4, "high": null}, "edges": [0.1872, 0.3824], "strata": {"high": 173, "mid": 45, "low": 18}, "mon_opt": 0.4, "mon_opt_em": 1.8, "mon_real": 0.0, "q_med_eu": 0.97}

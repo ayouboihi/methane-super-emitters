@@ -1,0 +1,26 @@
+# Two environments were used on Windows: "geoenv" (everything except the U-Net steps) and "torchenv" (PyTorch).
+name: methane
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - numpy
+  - scipy
+  - pandas
+  - geopandas
+  - rasterio
+  - pyproj
+  - xarray
+  - rioxarray
+  - matplotlib
+  - pillow
+  - scikit-learn
+  - pystac-client
+  - planetary-computer
+  - pytorch
+  - pytest
+  - fsspec
+  - aiohttp
+  - pyogrio
+  - pip
+  - pip:
+      - hitran-api
